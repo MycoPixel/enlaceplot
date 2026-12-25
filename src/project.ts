@@ -1,3 +1,4 @@
+import { MAX_DRAWING_CHARS } from './enlacecraft'
 import { emptyDoc, uid } from './defaults'
 import { syncConnectors } from './connectors'
 import { isColor } from './util'
@@ -73,6 +74,7 @@ function sanitizeItem(raw: unknown): Item | null {
         name: typeof raw.name === 'string' ? raw.name.slice(0, 120) : undefined,
         smiles: typeof raw.smiles === 'string' ? raw.smiles.slice(0, 2000) : undefined,
         smilesColor: typeof raw.smilesColor === 'boolean' ? raw.smilesColor : undefined,
+        drawing: typeof raw.drawing === 'string' && raw.drawing.length <= MAX_DRAWING_CHARS ? raw.drawing : undefined,
         author: typeof raw.author === 'string' && raw.author ? raw.author.slice(0, 200) : undefined,
         license: typeof raw.license === 'string' && raw.license ? raw.license.slice(0, 120) : undefined,
         source: typeof raw.source === 'string' && raw.source ? raw.source.slice(0, 500) : undefined,

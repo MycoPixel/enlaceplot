@@ -19,12 +19,14 @@ export function usedIcons(doc: Doc): IconMeta[] {
 
 const hasCredit = (i: ImageItem) => !!(i.author || i.license || i.source)
 
-/** Pictures the user brought and credited, one per distinct credit. Structures drawn from SMILES need none. */
+const isStructure = (i: ImageItem) => i.smiles !== undefined || i.drawing !== undefined
+
+/** Pictures the user brought and credited, one per distinct credit. Structures drawn from SMILES or in EnlaceCraft need none. */
 export function creditedImages(doc: Doc): ImageItem[] {
   const seen = new Set<string>()
   const out: ImageItem[] = []
   for (const it of doc.items) {
-    if (it.type !== 'image' || it.smiles !== undefined || !hasCredit(it)) continue
+    if (it.type !== 'image' || isStructure(it) || !hasCredit(it)) continue
     const key = [it.name, it.author, it.license, it.source].join('|')
     if (seen.has(key)) continue
     seen.add(key)
@@ -36,7 +38,7 @@ export function creditedImages(doc: Doc): ImageItem[] {
 /** How many different pictures the user brought without saying whose they are or under what license. */
 export function uncreditedImageCount(doc: Doc): number {
   const seen = new Set<string>()
-  for (const it of doc.items) if (it.type === 'image' && it.smiles === undefined && !hasCredit(it)) seen.add(it.src)
+  for (const it of doc.items) if (it.type === 'image' && !isStructure(it) && !hasCredit(it)) seen.add(it.src)
   return seen.size
 }
 

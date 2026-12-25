@@ -41,6 +41,9 @@ import { instantiateSymbol } from './symbols'
 import type { SavedSymbol } from './symbols'
 import type { StructureImage } from './structure'
 import { StructureDialog } from './StructureDialog'
+import { EnlaceCraftDialog } from './EnlaceCraftDialog'
+import { BOARD_SCALE, drawingSize } from './enlacecraft'
+import type { EditorStart, EnlaceCraftDrawing } from './enlacecraft'
 import { SymbolsDialog } from './SymbolsDialog'
 import { TemplateDialog } from './TemplateDialog'
 import type { Template } from './templates'
@@ -127,6 +130,8 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [focusTextTick, setFocusTextTick] = useState(0)
   const [structureOpen, setStructureOpen] = useState(false)
+  /** The EnlaceCraft editor, when open. `id` is the item being edited, if any. */
+  const [editor, setEditor] = useState<{ id?: string; start: EditorStart } | null>(null)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
   const [chartOpen, setChartOpen] = useState(false)
@@ -657,6 +662,46 @@ export default function App() {
     [set, say],
   )
 
+  const editInEnlaceCraft = useCallback(
+    (id: string) => {
+      const item = doc.items.find((i) => i.id === id)
+      if (item?.type !== 'image') return
+      if (item.drawing) setEditor({ id, start: { format: 'json', text: item.drawing } })
+      else if (item.smiles) setEditor({ id, start: { format: 'smiles', text: item.smiles } })
+    },
+    [doc.items],
+  )
+
+  const applyDrawing = useCallback(
+    (made: EnlaceCraftDrawing) => {
+      const id = editor?.id
+      if (id && doc.items.some((i) => i.id === id)) {
+        set((d) => ({
+          ...d,
+          items: d.items.map((i) => {
+            if (i.id !== id || i.type !== 'image') return i
+            // A drawing edited again keeps its scale, so bonds stay the size they were on the board.
+            // A SMILES picture has its own units, so there the new drawing takes over the old box.
+            const before = i.drawing ? drawingSize(i.src) : null
+            const s = before ? i.w / before.w : Math.max(i.w, i.h) / Math.max(made.w, made.h)
+            const w = made.w * s
+            const h = made.h * s
+            return { ...i, src: made.src, drawing: made.drawing, smiles: undefined, smilesColor: undefined, x: i.x + (i.w - w) / 2, y: i.y + (i.h - h) / 2, w, h }
+          }),
+        }))
+      } else {
+        const item = newImage(made.src, made.w * BOARD_SCALE, made.h * BOARD_SCALE, { x: doc.width / 2, y: doc.height / 2 }, { drawing: made.drawing, name: t('Structure') }, Math.min(doc.width, doc.height) * 0.8)
+        set((d) => ({ ...d, items: [...d.items, item] }))
+        setSelection([item.id])
+        setTool('select')
+        setPanel(null)
+      }
+      if (made.drawing === undefined) say(t('This drawing is too large to be edited again later.'))
+      setEditor(null)
+    },
+    [editor, doc.items, doc.width, doc.height, set, say],
+  )
+
   // Pasting puts a copied picture, or items copied inside EnlacePlot, on the board.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -1095,6 +1140,7 @@ export default function App() {
           <MenuItem onClick={() => setGeneratorOpen('panels')}>{t('Panel grid…')}</MenuItem>
           <MenuItem onClick={() => setChartOpen(true)}>{t('Chart from a table…')}</MenuItem>
           <MenuItem onClick={() => setStructureOpen(true)}>{t('Chemical structure from SMILES…')}</MenuItem>
+          <MenuItem onClick={() => setEditor({ start: null })}>{t('Draw in EnlaceCraft…')}</MenuItem>
           <MenuItem onClick={() => setSequenceOpen(true)}>{t('Sequence from FASTA…')}</MenuItem>
           <MenuItem onClick={() => imageRef.current?.click()}>{t('Image or SVG…')}</MenuItem>
           <MenuItem onClick={() => setSymbolsOpen(true)}>{t('Saved symbols…')}</MenuItem>
@@ -1320,6 +1366,7 @@ export default function App() {
               onUngroup={ungroupSel}
               onScale={scaleSel}
               onRedrawStructure={redrawStructure}
+              onEditInEnlaceCraft={editInEnlaceCraft}
               onReplaceIcon={openReplace}
               onPalette={applyPalette}
             />
@@ -1372,6 +1419,10 @@ export default function App() {
       />
 
       <StructureDialog open={structureOpen} onClose={() => setStructureOpen(false)} onAdd={addStructure} />
+
+      {editor && (
+        <EnlaceCraftDialog start={editor.start} editing={editor.id !== undefined} onClose={() => setEditor(null)} onDone={applyDrawing} />
+      )}
 
       <FigureDialog
         open={galleryOpen}

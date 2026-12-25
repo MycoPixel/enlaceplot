@@ -39,6 +39,7 @@ type Props = {
   onUngroup: () => void
   onScale: (factor: number) => void
   onRedrawStructure: (id: string, smiles: string, color: boolean) => Promise<boolean>
+  onEditInEnlaceCraft: (id: string) => void
   onReplaceIcon: () => void
   onPalette: (colors: string[]) => void
 }
@@ -232,7 +233,7 @@ function nameOf(it: Item, doc?: Doc): string {
       if (it.legend) return t('Marker legend')
       return it.text.split('\n')[0].slice(0, 28) || t('Text')
     case 'image':
-      return it.smiles ? t('Structure') : (it.name ?? t('Image'))
+      return it.smiles || it.drawing ? t('Structure') : (it.name ?? t('Image'))
     case 'membrane':
       return t('Membrane')
     case 'marker': {
@@ -882,7 +883,7 @@ export function Inspector(props: Props) {
         )}
 
         {one.type === 'image' && (
-          <Section title={one.smiles ? t('Structure') : t('Image')}>
+          <Section title={one.smiles || one.drawing ? t('Structure') : t('Image')}>
             <div className="btn-row">
               <IconBtn icon="flip" label={t('Flip horizontally')} pressed={one.flipX} onClick={() => set({ flipX: !one.flipX }, 'flip')} />
             </div>
@@ -896,9 +897,16 @@ export function Inspector(props: Props) {
                 onChange={(e) => set({ opacity: Number(e.target.value) / 100 }, 'op')}
               />
             </label>
+            {(one.smiles !== undefined || one.drawing !== undefined) && (
+              <div className="btn-row">
+                <button type="button" className="mini" onClick={() => props.onEditInEnlaceCraft(one.id)}>
+                  {t('Edit in EnlaceCraft')}
+                </button>
+              </div>
+            )}
             {one.smiles !== undefined ? (
               <StructureEditor key={one.id} item={one} onApply={(smiles, color) => props.onRedrawStructure(one.id, smiles, color)} />
-            ) : (
+            ) : one.drawing !== undefined ? null : (
               <>
                 <p className="note small">{t('Your own image. Fill in who made it and under what license, and it is added to the credit line. Its license is yours to check.')}</p>
                 <label className="field wide">

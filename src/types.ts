@@ -54,6 +54,8 @@ export type ImageItem = Flags &
     smiles?: string
     /** Structure drawings only: colour the heteroatoms. */
     smilesColor?: boolean
+    /** Drawings made in EnlaceCraft only: the editable project JSON. */
+    drawing?: string
     /** Credit for a picture the user brought: what ends up in the credit line. */
     author?: string
     license?: string
